@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Four Skies</title>
+<meta name="description" content="Live weather for Los Altos, Santa Cruz, Wailea and Wallace.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Four Skies">
+<meta name="theme-color" content="#0d1730">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:dark;background:#0d1730;-webkit-text-size-adjust:100%}
+body{margin:0;color:#fff;font:17px/1.4 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+details{display:block;background:linear-gradient(var(--a),var(--b))}
+.clear{--a:#1259a8;--b:#2b74b8}.cloudy{--a:#46566a;--b:#5f6f82}.wet{--a:#24425c;--b:#3f6480}.snow{--a:#4a5c86;--b:#61739c}
+.night{--a:#141b3c;--b:#34406f}.none{--a:#2a3550;--b:#36425f}
+summary{position:relative;overflow:hidden;list-style:none;cursor:pointer;min-height:max(158px,calc((100vh - 84px)/4));
+ padding:18px max(20px,env(safe-area-inset-right)) 18px max(20px,env(safe-area-inset-left));
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:space-between;gap:10px;-webkit-tap-highlight-color:transparent}
+summary::-webkit-details-marker{display:none}
+summary:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+main details:first-child summary{padding-top:calc(18px + env(safe-area-inset-top));min-height:calc(max(158px,(100vh - 84px)/4) + env(safe-area-inset-top))}
+summary>*{position:relative}
+summary .land{position:absolute;inset:auto 0 0;width:100%;height:62%;fill:#06101f;opacity:.26}
+h2{margin:0;font-size:28px;line-height:1.1}
+summary p{margin:2px 0 0;font-size:16px}
+.temp{font:300 60px/.95 ui-rounded,-apple-system,system-ui,sans-serif;text-align:right}
+.sky{display:flex;align-items:center;gap:8px;font-weight:600;align-self:end}
+.hl{align-self:end;text-align:right}
+svg.i{width:28px;height:28px;flex:none}
+.more{padding:4px max(16px,env(safe-area-inset-right)) 20px max(16px,env(safe-area-inset-left));display:grid;gap:12px;max-width:760px;width:100%;margin:auto}
+section{background:#0006;border-radius:18px;padding:14px 16px}
+h3{margin:0 0 10px;font-size:15px}
+.hours{display:flex;gap:20px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px}
+.hours div,.day{position:relative}
+.hours div{flex:none;display:grid;justify-items:center;gap:5px;font-weight:600}
+.hours span{font-size:14px;font-weight:400}
+.day{display:grid;grid-template-columns:48px 28px minmax(0,1fr) 44px 44px;gap:10px;align-items:center;min-height:40px}
+.day b:last-child,.day .lo{text-align:right}
+.day .pc{font-size:15px}
+dl{display:grid;grid-template-columns:1fr auto;gap:10px;margin:0}dd{margin:0;font-weight:600;text-align:right}
+#error{margin:0;padding:calc(14px + env(safe-area-inset-top)) 20px 14px;background:#7a1f1f}
+#error:not([hidden])+main details:first-child summary{padding-top:18px}
+footer{min-height:84px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:14px}
+footer p{margin:0}footer a{color:inherit;display:inline-block;padding:4px 0}
+button{flex:none;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#fff;color:#0d1730;font:600 16px -apple-system,system-ui,sans-serif}
+button:disabled{opacity:.6}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<h1>Four Skies weather</h1>
+<p id="error" role="alert" hidden></p>
+<main id="places"></main>
+<footer>
+  <p><span id="updated">Loading the weather…</span><br><a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></p>
+  <button id="refresh">Refresh</button>
+</footer>
+<script>
+{
+// To change the list, edit these. `land` is the skyline drawn behind each place (400 x 100).
+const PLACES = [
+  { name: 'Los Altos', region: 'California', lat: 37.3852, lon: -122.1141,
+    land: 'M0 100V62Q60 28 130 52T270 40T400 58V100ZM296 50q-4-14 8-16q2-12 16-8q12-8 20 4q14 2 10 16q-10 8-22 4l1 14h-6v-13q-16 6-27-1z' },
+  { name: 'Santa Cruz', region: 'California', lat: 36.9741, lon: -122.0308,
+    land: 'M0 100V76Q50 60 100 76T190 70C215 20 285 8 322 40C292 34 276 50 292 68Q340 84 400 66V100Z' },
+  { name: 'Wailea', region: 'Hawaii', lat: 20.6897, lon: -156.4419,
+    land: 'M0 100V84Q110 78 190 60T300 62T400 80V100ZM330 80Q346 50 340 24Q322 14 306 30Q314 8 338 16Q334 2 316 2Q340-6 347 14Q362-2 382 8Q362 8 354 19Q376 18 382 38Q366 24 348 25Q354 54 340 82Z' },
+  { name: 'Wallace', region: 'Idaho', lat: 47.4741, lon: -115.9279,
+    land: 'M0 100V60L50 26L84 52L140 6L196 56L236 30L290 66L340 34L400 70V100ZM300 100l14-34l14 34zM322 100l17-46l17 46zM350 100l13-32l13 32z' },
+];
+const KEY = 'four-skies-v1', STALE = 10 * 60e3;
+const $ = id => document.getElementById(id);
+
+const CLOUD = '<path fill="#fff" d="M8 21a5 5 0 0 1-.5-9.97A7 7 0 0 1 21 10.6 5.3 5.3 0 0 1 21 21z"/>';
+const drops = (c, xs) => xs.map(x => `<path stroke="${c}" stroke-width="2" stroke-linecap="round" d="M${x} 23l-1.5 4"/>`).join('');
+const ICONS = {
+  sun: '<circle cx="14" cy="14" r="6" fill="#ffd34d"/><path stroke="#ffd34d" stroke-width="2.2" stroke-linecap="round" d="M14 2v3M14 23v3M2 14h3M23 14h3M5.5 5.5l2 2M20.500 20.500l2 2M5.500 22.500l2-2M20.500 7.500l2-2"/>',
+  moon: '<path fill="#ffe9a8" d="M22 17.500A9.500 9.500 0 1 1 11.500 5a7.600 7.600 0 0 0 10.500 12.500z"/>',
+  partSun: '<circle cx="19" cy="9" r="6" fill="#ffd34d"/>' + CLOUD,
+  partMoon: '<path fill="#ffe9a8" d="M26 11A7 7 0 1 1 18 2a5.600 5.600 0 0 0 8 9z"/>' + CLOUD,
+  cloud: CLOUD,
+  fog: CLOUD + '<path stroke="#fff" stroke-width="2" stroke-linecap="round" d="M5 24.500h18"/>',
+  rain: CLOUD + drops('#8fd0ff', [9, 15, 21]),
+  snow: CLOUD + [8, 14, 20].map(x => `<circle cx="${x}" cy="25" r="1.700" fill="#fff"/>`).join(''),
+  storm: CLOUD + '<path fill="#ffd34d" d="M15 17l-5 6h3.500l-1.500 5 6-7h-3.500l2-4z"/>',
+};
+const icon = name => `<svg class="i" viewBox="0 0 28 28" fill="none" aria-hidden="true">${ICONS[name]}</svg>`;
+
+// WMO weather code -> [words, icon, sky]
+function condition(code, day) {
+  if (code === 0) return [day ? 'Sunny' : 'Clear', day ? 'sun' : 'moon', 'clear'];
+  if (code === 1) return [day ? 'Mostly sunny' : 'Mostly clear', day ? 'sun' : 'moon', 'clear'];
+  if (code === 2) return ['Partly cloudy', day ? 'partSun' : 'partMoon', 'clear'];
+  if (code === 3) return ['Cloudy', 'cloud', 'cloudy'];
+  if ([45, 48].includes(code)) return ['Fog', 'fog', 'cloudy'];
+  if ([51, 53, 55].includes(code)) return ['Drizzle', 'rain', 'wet'];
+  if ([56, 57, 66, 67].includes(code)) return ['Freezing rain', 'rain', 'wet'];
+  if ([61, 63, 65].includes(code)) return [{ 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain' }[code], 'rain', 'wet'];
+  if ([71, 73, 75, 77].includes(code)) return [{ 71: 'Light snow', 75: 'Heavy snow' }[code] || 'Snow', 'snow', 'snow'];
+  if ([80, 81, 82].includes(code)) return ['Showers', 'rain', 'wet'];
+  if ([85, 86].includes(code)) return ['Snow showers', 'snow', 'snow'];
+  if ([95, 96, 99].includes(code)) return ['Thunderstorm', 'storm', 'wet'];
+  return ['Unknown', 'cloud', 'cloudy'];
+}
+
+const num = n => String(Math.round(n) || 0);            // never "-0"
+const deg = n => num(n) + '°';
+const time = (seconds, zone, style) => new Intl.DateTimeFormat('en-US', { timeZone: zone, ...style }).format(seconds * 1000);
+const CLOCK = { hour: 'numeric', minute: '2-digit' };
+
+let saved = null, loading = false;
+try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
+
+function detail(f, hours, days) {
+  const z = f.timezone, now = Date.now() / 1000, c = f.current;
+  const today = f.daily.time.findIndex(t => t <= now && now < t + 86400);
+  return `<div class="more">
+    ${hours.length ? `<section><h3>Next 24 hours</h3><div class="hours" tabindex="0" role="group" aria-label="Hourly forecast">${hours.map(h =>
+      `<div><span>${time(h.t, z, { hour: 'numeric' })}</span>${icon(h.c[1])}<span class="vh">${h.c[0]}</span>${deg(h.temp)}</div>`).join('')}</div></section>` : ''}
+    ${days.length ? `<section><h3>7-day forecast</h3>${days.map(d =>
+      `<div class="day"><b>${time(d.t, z, { weekday: 'short' })}</b>${icon(d.c[1])}<span class="pc"><span class="vh">${d.c[0]}</span>${d.rain == null ? '' : num(d.rain) + '% precip'}</span><span class="lo"><span class="vh">Low </span>${deg(d.lo)}</span><b><span class="vh">High </span>${deg(d.hi)}</b></div>`).join('')}</section>` : ''}
+    <section><h3>Conditions</h3><dl><dt>Feels like</dt><dd>${deg(c.apparent_temperature)}</dd><dt>Wind</dt><dd>${num(c.wind_speed_10m)} mph</dd><dt>Humidity</dt><dd>${num(c.relative_humidity_2m)}%</dd>
+    ${today < 0 ? '' : `<dt>Sunrise</dt><dd>${time(f.daily.sunrise[today], z, CLOCK)}</dd><dt>Sunset</dt><dd>${time(f.daily.sunset[today], z, CLOCK)}</dd>`}</dl></section></div>`;
+}
+
+function card(place, f) {
+  const land = `<svg class="land" viewBox="0 0 400 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="${place.land}"/></svg>`;
+  if (!f) return ['none', `<summary>${land}<div><h2>${place.name}</h2><p>${place.region}</p></div><span></span><span>${loading ? 'Loading…' : 'No data yet'}</span></summary>`];
+  // Drop anything already past, so an offline copy never shows old hours as upcoming.
+  const now = Date.now() / 1000, H = f.hourly, D = f.daily, ok = v => v != null;
+  const hours = H.time.map((t, i) => ({ t, temp: H.temperature_2m[i], code: H.weather_code[i], c: condition(H.weather_code[i], H.is_day[i] !== 0) }))
+    .filter(h => h.t + 3600 > now && ok(h.temp) && ok(h.code));
+  const days = D.time.map((t, i) => ({ t, hi: D.temperature_2m_max[i], lo: D.temperature_2m_min[i], rain: D.precipitation_probability_max[i], code: D.weather_code[i], c: condition(D.weather_code[i], true) }))
+    .filter(d => d.t + 86400 > now && ok(d.hi) && ok(d.lo) && ok(d.code));
+  const [words, pic, sky] = condition(f.current.weather_code, f.current.is_day === 1), d = days[0];
+  return [f.current.is_day === 1 ? sky : 'night', `<summary>${land}
+    <div><h2>${place.name}</h2><p>${place.region}, <span data-zone="${f.timezone}"></span></p></div><div class="temp">${deg(f.current.temperature_2m)}</div>
+    <div class="sky">${icon(pic)}${words}</div><div class="hl">${d ? `High ${deg(d.hi)}<br>Low ${deg(d.lo)}` : ''}</div></summary>${detail(f, hours, days)}`];
+}
+
+function tick() {
+  for (const el of document.querySelectorAll('[data-zone]')) el.textContent = time(Date.now() / 1000, el.dataset.zone, CLOCK);
+}
+
+function render() {
+  PLACES.forEach((p, i) => {
+    const el = $('places').children[i] || $('places').appendChild(document.createElement('details'));
+    [el.className, el.innerHTML] = card(p, saved?.data[i]);   // <details> itself is kept, so it stays open
+  });
+  $('refresh').disabled = loading;
+  $('refresh').textContent = loading ? 'Updating…' : 'Refresh';
+  $('updated').textContent = saved ? 'Updated ' + new Date(saved.at).toLocaleString('en-US', { month: 'short', day: 'numeric', ...CLOCK })
+    : loading ? 'Loading the weather…' : 'No forecast yet';
+  tick();
+}
+
+function url() {
+  return 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+    latitude: PLACES.map(p => p.lat).join(), longitude: PLACES.map(p => p.lon).join(),
+    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m',
+    hourly: 'temperature_2m,weather_code,is_day',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
+    forecast_hours: 24, forecast_days: 7, temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', timezone: 'auto', timeformat: 'unixtime',
+  });
+}
+
+async function refresh() {
+  if (loading) return;
+  loading = true; render();
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20e3);
+  let problem = '';
+  try {
+    const res = await fetch(url(), { signal: stop.signal, cache: 'no-store' });
+    const data = await res.json().catch(() => null);
+    if (data?.reason) problem = `The weather service said: ${data.reason}`;
+    else if (!res.ok || !Array.isArray(data) || data.length !== PLACES.length) problem = 'The weather service sent something unexpected.';
+    else {
+      saved = { at: Date.now(), data };
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+    }
+  } catch { problem = "Couldn't reach the weather service. Check your connection."; }
+  clearTimeout(timer);
+  loading = false;
+  $('error').hidden = !problem;
+  $('error').textContent = problem && problem + (saved ? ' Showing the last saved forecast.' : ' Tap Refresh to try again.');
+  render();
+}
+
+const refreshIfStale = () => { if (!saved || Date.now() - saved.at > STALE) refresh(); };
+$('refresh').addEventListener('click', refresh);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); refreshIfStale(); } });
+setInterval(() => { if (!document.hidden) { tick(); refreshIfStale(); } }, 15e3 * 4);
+render();
+refreshIfStale();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
